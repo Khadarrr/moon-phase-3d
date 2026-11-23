@@ -19,30 +19,26 @@ export default function Moon({ serverNow }: Props) {
   const router = useRouter();
   const params = useSearchParams();
 
-  const [liveMode, setLiveMode] = useState(true);
+  const initialDateParam = params.get('date');
+  const initialDate = (() => {
+    if (!initialDateParam) return new Date(serverNow);
+    const d = new Date(initialDateParam);
+    return isNaN(d.getTime()) ? new Date(serverNow) : d;
+  })();
+  const hasValidInitialDate =
+    Boolean(initialDateParam) && !isNaN(new Date(initialDateParam ?? '').getTime());
+
+  const [liveMode, setLiveMode] = useState(!hasValidInitialDate);
   const [date, setDate] = useState<Date>(() => {
-    const d = new Date(serverNow);
-    return isNaN(d.getTime()) ? new Date() : d;
+    return initialDate;
   });
 
   const [autoRotate, setAutoRotate] = useState(true);
   const [controls, setControls] = useState<OrbitControls | null>(null);
+  const [textureReady, setTextureReady] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [birthChartOpen, setBirthChartOpen] = useState(false);
   const info = useMoonData(date);
-
-  // On mount, honour ?date= from the URL if present.
-  useEffect(() => {
-    const raw = params.get('date');
-    if (raw) {
-      const d = new Date(raw);
-      if (!isNaN(d.getTime())) {
-        setDate(d);
-        setLiveMode(false);
-        return;
-      }
-    }
-    setDate(new Date());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Tick forward in real time while in live mode.
   useEffect(() => {
@@ -100,11 +96,16 @@ export default function Moon({ serverNow }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [resetView, goLive]);
 
-  const copyLink = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
+  const copyLink = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
     }
-  };
+  }, []);
 
   const isOphiuchus = info.sign.isOphiuchus;
   const signAccent = isOphiuchus
@@ -112,18 +113,29 @@ export default function Moon({ serverNow }: Props) {
     : 'text-amber-100/90';
 
   return (
-    <div className="relative w-full h-screen bg-black overflow-hidden">
+    <div className="app-shell relative w-full h-[100dvh] bg-black overflow-hidden">
       <MoonCanvas
         moonInfo={info}
         autoRotate={autoRotate}
+        pauseAnimation={birthChartOpen}
         onControlsReady={setControls}
+        onTextureReady={() => setTextureReady(true)}
       />
+      {!textureReady && (
+        <div className="loading-screen absolute inset-0 z-40 grid place-items-center bg-[#02040a]">
+          <div className="flex items-center gap-3 text-xs font-mono tracking-[0.24em] text-white/60">
+            <span className="loading-moon" />
+            CHARTING LUNAR DATA
+          </div>
+        </div>
+      )}
 
       {/* Info overlay — top left */}
-      <div className="absolute top-8 left-8 text-white font-mono pointer-events-none select-none max-w-xs">
-        <h2 className="text-3xl font-light tracking-wide mb-3">
+      <div className="lunar-info absolute top-5 left-5 md:top-8 md:left-8 z-10 text-white font-mono pointer-events-none select-none max-w-[min(20rem,calc(100%-2.5rem))]">
+        <p className="mb-2 text-[9px] uppercase tracking-[0.34em] text-white/35">Current lunar state</p>
+        <h1 className="text-2xl md:text-3xl font-light tracking-wide mb-3">
           {info.phaseName}
-        </h2>
+        </h1>
         <div className="space-y-1 text-sm text-white/70">
           <p>Illumination: {(info.illumination * 100).toFixed(1)}%</p>
           <p>Phase angle: {info.phaseAngle.toFixed(1)}°</p>
@@ -153,7 +165,7 @@ export default function Moon({ serverNow }: Props) {
       </div>
 
       {/* Zodiac ring — top right */}
-      <div className="absolute top-8 right-8 pointer-events-none select-none opacity-90">
+      <div className="zodiac-widget absolute top-5 right-5 md:top-8 md:right-8 z-10 pointer-events-none select-none">
         <ZodiacRing
           signIndex={info.sign.signIndex}
           longitude={info.sign.longitude}
@@ -162,11 +174,14 @@ export default function Moon({ serverNow }: Props) {
       </div>
 
       {/* Bottom controls */}
-      <div className="absolute bottom-0 left-0 right-0 pb-8 flex flex-col items-center gap-5">
+      <div className="control-dock absolute bottom-0 left-0 right-0 z-20 pb-4 md:pb-7 flex flex-col items-center gap-3 md:gap-4">
         {/* Birth chart panel */}
-        <BirthChartPanel onJumpToDate={jumpToDate} />
+        <BirthChartPanel
+          onJumpToDate={jumpToDate}
+          onOpenChange={setBirthChartOpen}
+        />
 
-        <div className="flex items-center gap-4 text-white/70 font-mono text-xs select-none">
+        <div className="action-row flex items-center gap-2 md:gap-4 text-white/70 font-mono text-[10px] md:text-xs select-none">
           <button
             onClick={() => setAutoRotate((v) => !v)}
             className="pointer-events-auto px-3 py-1.5 rounded-full border border-white/20 hover:border-white/50 hover:text-white transition-colors"
@@ -183,7 +198,7 @@ export default function Moon({ serverNow }: Props) {
             onClick={copyLink}
             className="pointer-events-auto px-3 py-1.5 rounded-full border border-white/20 hover:border-white/50 hover:text-white transition-colors"
           >
-            ⧉ Copy link
+            {copied ? '✓ Link copied' : '⧉ Copy link'}
           </button>
         </div>
 

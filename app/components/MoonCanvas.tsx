@@ -10,18 +10,25 @@ import type { MoonInfo } from '../lib/astro';
 type Props = {
   moonInfo: MoonInfo;
   autoRotate: boolean;
+  pauseAnimation: boolean;
   onControlsReady?: (c: OrbitControls) => void;
+  onTextureReady?: () => void;
 };
 
 export default function MoonCanvas({
   moonInfo,
   autoRotate,
+  pauseAnimation,
   onControlsReady,
+  onTextureReady,
 }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const moonRef = useRef<THREE.Mesh | null>(null);
   const materialRef = useRef<THREE.ShaderMaterial | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const pauseAnimationRef = useRef(pauseAnimation);
+  const startAnimationRef = useRef<(() => void) | null>(null);
+  const stopAnimationRef = useRef<(() => void) | null>(null);
 
   // Init Three.js scene once
   useEffect(() => {
@@ -31,11 +38,15 @@ export default function MoonCanvas({
     const width = mount.clientWidth;
     const height = mount.clientHeight;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.08;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
@@ -60,7 +71,7 @@ export default function MoonCanvas({
     onControlsReady?.(controls);
 
     // Starfield
-    const starCount = 4000;
+    const starCount = 6500;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const r = 40 + Math.random() * 40;
@@ -77,21 +88,20 @@ export default function MoonCanvas({
     );
     const starMat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 0.08,
+      size: 0.055,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.72,
+      depthWrite: false,
     });
     const stars = new THREE.Points(starGeo, starMat);
     scene.add(stars);
 
     // Moon
-    const geometry = new THREE.SphereGeometry(1, 128, 128);
+    const geometry = new THREE.SphereGeometry(1, 192, 192);
 
     const textureLoader = new THREE.TextureLoader();
-    const moonTexture = textureLoader.load(
-      'https://threejs.org/examples/textures/planets/moon_1024.jpg'
-    );
+    const moonTexture = textureLoader.load('/moon-1024.jpg', onTextureReady);
     moonTexture.colorSpace = THREE.SRGBColorSpace;
     moonTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
@@ -113,33 +123,79 @@ export default function MoonCanvas({
     moonRef.current = moon;
     scene.add(moon);
 
-    let animationId: number;
+    const atmosphereGeometry = new THREE.SphereGeometry(1.018, 128, 128);
+    const atmosphereMaterial = new THREE.MeshBasicMaterial({
+        color: 0xa9bfe5,
+        transparent: true,
+        opacity: 0.055,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+    const atmosphere = new THREE.Mesh(atmosphereGeometry, atmosphereMaterial);
+    scene.add(atmosphere);
+
+    let animationId: number | null = null;
+    let visible = !document.hidden;
     const clock = new THREE.Clock();
     const animate = () => {
-      animationId = requestAnimationFrame(animate);
+      if (!visible || pauseAnimationRef.current) {
+        animationId = null;
+        return;
+      }
       const t = clock.getElapsedTime();
-      starMat.opacity = 0.75 + Math.sin(t * 0.8) * 0.08;
+      starMat.opacity = 0.68 + Math.sin(t * 0.8) * 0.055;
       controls.update();
       renderer.render(scene, camera);
+      animationId = requestAnimationFrame(animate);
     };
-    animate();
+    const stopAnimation = () => {
+      if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+    };
+    const startAnimation = () => {
+      if (
+        animationId === null &&
+        visible &&
+        !pauseAnimationRef.current
+      ) {
+        animationId = requestAnimationFrame(animate);
+      }
+    };
+    startAnimationRef.current = startAnimation;
+    stopAnimationRef.current = stopAnimation;
+    startAnimation();
 
     const handleResize = () => {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
       renderer.setSize(w, h);
     };
+    const handleVisibility = () => {
+      visible = !document.hidden;
+      if (visible) startAnimation();
+      else stopAnimation();
+    };
     window.addEventListener('resize', handleResize);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      cancelAnimationFrame(animationId);
+      stopAnimation();
+      startAnimationRef.current = null;
+      stopAnimationRef.current = null;
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibility);
       controls.dispose();
       renderer.dispose();
       geometry.dispose();
       material.dispose();
+      atmosphereGeometry.dispose();
+      atmosphereMaterial.dispose();
       moonTexture.dispose();
       starGeo.dispose();
       starMat.dispose();
@@ -149,6 +205,12 @@ export default function MoonCanvas({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    pauseAnimationRef.current = pauseAnimation;
+    if (pauseAnimation) stopAnimationRef.current?.();
+    else startAnimationRef.current?.();
+  }, [pauseAnimation]);
 
   // Update shader uniforms + libration when moon data changes
   useEffect(() => {

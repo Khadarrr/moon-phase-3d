@@ -32,14 +32,21 @@ export const moonFragmentShader = /* glsl */ `
     vec3 L = normalize(uSunDirection);
 
     float lambert = dot(N, L);
-    float lit = smoothstep(-uTerminator, uTerminator, lambert);
+    float terminator = smoothstep(-uTerminator, uTerminator + 0.035, lambert);
+    float direct = pow(max(lambert, 0.0), 0.92);
 
     vec3 albedo = texture2D(uTexture, vUv).rgb;
-    vec3 sunColor = vec3(1.0, 0.97, 0.92);
-    vec3 earthshineColor = vec3(0.04, 0.05, 0.09) * uEarthshine;
+    albedo = pow(albedo, vec3(0.94));
 
-    vec3 color = albedo * (sunColor * lit + earthshineColor);
-    color += albedo * uAmbient;
+    vec3 viewDir = normalize(-vViewPosition);
+    float rim = 1.0 - max(dot(N, viewDir), 0.0);
+    rim = pow(rim, 3.0);
+
+    vec3 sunColor = vec3(1.0, 0.965, 0.88);
+    vec3 earthshineColor = vec3(0.025, 0.034, 0.065) * uEarthshine;
+    vec3 color = albedo * sunColor * (direct * terminator + uAmbient);
+    color += albedo * earthshineColor * (1.0 - terminator);
+    color += albedo * vec3(0.08, 0.095, 0.12) * rim * 0.18;
 
     gl_FragColor = vec4(color, 1.0);
   }

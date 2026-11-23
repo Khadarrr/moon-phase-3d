@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lunar Observatory
 
-## Getting Started
+An interactive 3D Moon viewer with live phase information, a date scrubber,
+zodiac display, and an expanded birth chart.
 
-First, run the development server:
+## Birth chart and privacy
+
+Birth chart calculations use the open-source
+[Astronomy Engine](https://github.com/cosinekitty/astronomy) package already
+installed with the app. It computes the Sun, Moon, and planetary positions on
+the device; birth dates and times are not sent to a third-party API and no API
+key is required. Geocentric planetary placements use the tropical zodiac, with
+major aspects shown with their angular orbs and plain-language descriptions. A
+zodiac wheel plots planetary glyphs and the strongest aspect lines. The chart
+also summarizes element and modality patterns across its ten planetary
+placements, which are weighted equally. Planet entries identify retrograde
+motion and traditional sign rulers; the chart also includes the interpolated
+north/south lunar node axis. An unknown birth time defaults to noon in the
+browser's local timezone.
+Moonrise and moonset are shown for London. Rising signs and houses are not
+calculated.
+Astrology descriptions are traditional symbolic interpretations, not scientific
+or medical guidance.
+
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Production checks:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```

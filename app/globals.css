@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #02040a;
+  --foreground: #f5f2ea;
 }
 
 @theme inline {
@@ -12,15 +12,127 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  overflow: hidden;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgba(255, 235, 190, 0.75);
+  outline-offset: 3px;
+}
+
+.app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 43%, transparent 0 22%, rgba(2, 4, 10, 0.08) 48%, rgba(2, 4, 10, 0.74) 100%),
+    linear-gradient(180deg, rgba(2, 4, 10, 0.2), transparent 18%, transparent 72%, rgba(2, 4, 10, 0.58));
+}
+
+.lunar-info {
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.92);
+}
+
+.zodiac-widget {
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.5));
+}
+
+.control-dock {
+  background: linear-gradient(180deg, transparent 0%, rgba(2, 4, 10, 0.44) 22%, rgba(2, 4, 10, 0.82) 100%);
+}
+
+input[type="range"] {
+  height: 24px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 1.5px;
+  background: transparent;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -5.25px;
+  border: 2px solid #f7f1df;
+  border-radius: 999px;
+  background: #151923;
+  box-shadow: 0 0 0 4px rgba(255, 241, 205, 0.08), 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 1.5px;
+  background: transparent;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 2px solid #f7f1df;
+  border-radius: 999px;
+  background: #151923;
+  box-shadow: 0 0 0 4px rgba(255, 241, 205, 0.08);
+}
+
+.loading-screen {
+  transition: opacity 500ms ease;
+}
+
+.loading-moon {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-right-color: rgba(255, 235, 190, 0.95);
+  border-radius: 999px;
+  animation: lunar-spin 1.2s linear infinite;
+  box-shadow: 0 0 16px rgba(255, 235, 190, 0.12);
+}
+
+@keyframes lunar-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 767px) {
+  .zodiac-widget {
+    transform: scale(0.62);
+    transform-origin: top right;
+  }
+
+  .lunar-info {
+    max-width: calc(100vw - 150px);
+  }
+
+  .lunar-info > div {
+    font-size: 11px;
+  }
+
+  .control-dock {
+    gap: 8px;
+  }
+
+  .control-dock > p:last-child {
+    display: none;
+  }
+
+  .action-row button {
+    min-height: 32px;
+  }
 }
